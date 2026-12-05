@@ -1,0 +1,1086 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4 en Línea</title>
+<style>
+/* ============================================
+   VARIABLES Y RESET GLOBAL
+   ============================================ */
+:root {
+    --color-board: #1a3a5c;
+    --color-cell-bg: #0d2137;
+    --color-red: #e74c3c;
+    --color-red-glow: #ff6b6b;
+    --color-yellow: #f1c40f;
+    --color-yellow-glow: #ffe066;
+    --color-empty: #0d2137;
+    --color-win: #2ecc71;
+    --color-bg: #0a1628;
+    --color-surface: #132238;
+    --color-text: #ecf0f1;
+    --color-text-muted: #7f8c9b;
+    --color-accent: #3498db;
+    --cell-size: 70px;
+    --gap: 6px;
+    --board-padding: 12px;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: var(--color-bg);
+    color: var(--color-text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 10px;
+    overflow-x: hidden;
+}
+
+h1 {
+    font-size: 2rem; margin: 15px 0 5px;
+    background: linear-gradient(135deg, var(--color-red), var(--color-yellow));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text; text-align: center; letter-spacing: 2px;
+}
+
+.subtitle { color: var(--color-text-muted); font-size: 0.85rem; margin-bottom: 15px; }
+
+/* ============================================
+   PANEL DE CONFIGURACIÓN
+   ============================================ */
+.config-panel {
+    background: var(--color-surface); border-radius: 16px; padding: 20px 30px;
+    text-align: center; box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+    max-width: 420px; width: 100%;
+}
+
+.config-panel h2 { font-size: 1.1rem; margin-bottom: 15px; color: var(--color-accent); }
+
+.mode-buttons, .difficulty-buttons {
+    display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 12px;
+}
+
+.config-btn {
+    padding: 10px 20px; border: 2px solid var(--color-accent); background: transparent;
+    color: var(--color-text); border-radius: 10px; cursor: pointer; font-size: 0.9rem;
+    font-weight: 600; transition: all 0.3s ease;
+}
+
+.config-btn:hover { background: var(--color-accent); transform: translateY(-2px); }
+.config-btn.active { background: var(--color-accent); box-shadow: 0 4px 15px rgba(52,152,219,0.4); }
+
+.start-btn {
+    margin-top: 10px; padding: 14px 40px;
+    background: linear-gradient(135deg, var(--color-accent), #2980b9);
+    border: none; color: white; border-radius: 12px; cursor: pointer;
+    font-size: 1.1rem; font-weight: 700; letter-spacing: 1px; transition: all 0.3s ease;
+}
+
+.start-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 25px rgba(52,152,219,0.5); }
+
+.difficulty-section {
+    overflow: hidden; transition: max-height 0.4s ease, opacity 0.3s ease;
+    max-height: 0; opacity: 0;
+}
+.difficulty-section.visible { max-height: 120px; opacity: 1; }
+
+/* ============================================
+   ÁREA DE JUEGO
+   ============================================ */
+#gameArea {
+    display: none; flex-direction: column; align-items: center;
+    width: 100%; animation: fadeIn 0.5s ease;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.scoreboard {
+    display: flex; align-items: center; justify-content: center;
+    gap: 20px; margin: 15px 0; flex-wrap: wrap;
+}
+
+.score-card {
+    background: var(--color-surface); border-radius: 14px; padding: 12px 22px;
+    text-align: center; min-width: 120px; box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.score-card.active-turn { transform: scale(1.05); }
+.score-card.player1.active-turn { box-shadow: 0 4px 20px rgba(231,76,60,0.4); border: 2px solid var(--color-red); }
+.score-card.player2.active-turn { box-shadow: 0 4px 20px rgba(241,196,15,0.4); border: 2px solid var(--color-yellow); }
+
+.score-card .player-label { font-size: 0.75rem; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+.score-card .player-name { font-weight: 700; font-size: 1rem; margin-bottom: 2px; }
+.score-card.player1 .player-name { color: var(--color-red); }
+.score-card.player2 .player-name { color: var(--color-yellow); }
+.score-card .score-value { font-size: 1.8rem; font-weight: 800; }
+
+.vs-badge {
+    background: var(--color-surface); border-radius: 50%; width: 40px; height: 40px;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 0.8rem; color: var(--color-text-muted);
+}
+
+.turn-indicator {
+    font-size: 1.05rem; margin-bottom: 12px; padding: 8px 24px; border-radius: 30px;
+    background: var(--color-surface); font-weight: 600; transition: all 0.3s ease;
+}
+
+.turn-indicator.red-turn { color: var(--color-red); box-shadow: 0 2px 15px rgba(231,76,60,0.3); }
+.turn-indicator.yellow-turn { color: var(--color-yellow); box-shadow: 0 2px 15px rgba(241,196,15,0.3); }
+
+/* ============================================
+   ★ CAMBIO: TABLERO EN CAPAS PARA QUE LA FICHA
+   CAIGA POR DETRÁS DE LA PLACA
+   (de atrás hacia adelante):
+   0) .slot-layer  → agujeros oscuros vacíos
+   1) .drop-layer  → ficha animada en caída
+   2) .board-plate → placa frontal con "agujeros"
+   3) .cell + .disc → fichas ya colocadas (al frente)
+   ============================================ */
+.board-wrapper { position: relative; display: flex; flex-direction: column; align-items: center; }
+
+.column-indicators {
+    display: grid; grid-template-columns: repeat(7, var(--cell-size));
+    gap: var(--gap); padding: 0 var(--board-padding); margin-bottom: 4px; height: 36px;
+}
+
+.col-indicator {
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+    border-radius: 50%; width: var(--cell-size); height: 36px; transition: all 0.2s ease;
+}
+
+.col-indicator .preview-disc {
+    width: 28px; height: 28px; border-radius: 50%; opacity: 0;
+    transform: translateY(-10px); transition: all 0.3s ease;
+}
+
+.col-indicator:hover .preview-disc { opacity: 0.7; transform: translateY(0); }
+
+.board {
+    background: var(--color-board); border-radius: 16px; padding: var(--board-padding);
+    display: grid; grid-template-columns: repeat(7, var(--cell-size)); gap: var(--gap);
+    box-shadow: 0 10px 40px rgba(0,0,0,0.5), inset 0 2px 0 rgba(255,255,255,0.05);
+    position: relative;
+}
+
+/* --- Capa 0: Agujeros vacíos (círculos oscuros) --- */
+.slot-layer {
+    position: absolute; inset: 0; z-index: 0; pointer-events: none;
+    display: grid; grid-template-columns: repeat(7, var(--cell-size));
+    gap: var(--gap); padding: var(--board-padding);
+}
+
+.slot-layer .slot {
+    width: var(--cell-size); height: var(--cell-size); border-radius: 50%;
+    background: radial-gradient(circle at 50% 38%, #10293f 0%, var(--color-cell-bg) 65%);
+    box-shadow: inset 0 4px 10px rgba(0,0,0,0.55), inset 0 -2px 4px rgba(255,255,255,0.03);
+}
+
+/* --- Capa 1: La ficha animada cae AQUÍ (detrás de la placa) --- */
+.drop-layer {
+    position: absolute; inset: 0; z-index: 1; pointer-events: none;
+}
+
+/* --- Capa 2: Placa frontal con agujeros recortados --- */
+.board-plate {
+    position: absolute; inset: 0; z-index: 2; pointer-events: none;
+    overflow: hidden; border-radius: 16px;
+    display: grid;
+    /* Cada tile mide celda + gap para cubrir también las separaciones */
+    grid-template-columns: repeat(7, calc(var(--cell-size) + var(--gap)));
+    grid-template-rows: repeat(6, calc(var(--cell-size) + var(--gap)));
+    padding: var(--board-padding);
+}
+
+/* El "agujero" se crea con un radial-gradient: transparente en el centro
+   (ligeramente menor que la celda) y color del tablero en el borde */
+.board-plate .plate-cell {
+    background: radial-gradient(circle at calc(var(--cell-size) / 2) calc(var(--cell-size) / 2),
+        transparent calc(var(--cell-size) / 2 - 3px),
+        rgba(0,0,0,0.35) calc(var(--cell-size) / 2 - 2px),
+        var(--color-board) calc(var(--cell-size) / 2 - 1px));
+}
+
+/* --- Capa 3: Celdas (clic/hover) y fichas colocadas, al frente --- */
+.cell {
+    width: var(--cell-size); height: var(--cell-size);
+    border-radius: 50%; cursor: pointer; position: relative;
+    transition: background 0.2s ease;
+    z-index: 3; /* ★ Al frente de la placa para que los brillos se vean */
+}
+
+/* ★ CAMBIO: hover sutil y translúcido (la celda tapa un agujero,
+   no debe ocultar por completo la ficha que cae) */
+.cell:hover { background: rgba(255,255,255,0.06); }
+.cell.col-hovered { background: rgba(255,255,255,0.04); }
+
+/* ============================================
+   FICHAS CON BORDE 3D REALISTA
+   ============================================ */
+.cell .disc {
+    position: absolute; width: 100%; height: 100%; border-radius: 50%; top: 0; left: 0;
+}
+
+/* --- Ficha Roja con borde 3D --- */
+.disc.red {
+    background: radial-gradient(circle at 38% 32%, #ff5252 0%, #ff5252 20%, #e74c3c 45%, #c0392b 70%, #96281b 100%);
+    border: 3px solid #7b1a10;
+}
+
+/* --- Ficha Amarilla con borde 3D --- */
+.disc.yellow {
+    background: radial-gradient(circle at 38% 32%, #ffee58 0%, #ffee58 20%, #fdd835 45%, #f9a825 70%, #c17900 100%);
+    border: 3px solid #8d6e00;
+}
+
+/* --- Brillo especular (reflejo de luz superior) --- */
+.disc::before {
+    content: '';
+    position: absolute;
+    top: 12%; left: 18%;
+    width: 35%; height: 22%;
+    border-radius: 50%;
+    pointer-events: none;
+}
+
+/* --- Anillo interior decorativo (borde de la ficha) --- */
+.disc::after {
+    content: '';
+    position: absolute;
+    top: 12%; left: 12%; right: 12%; bottom: 12%;
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.12);
+    pointer-events: none;
+}
+
+/* ============================================
+   FICHA ANIMADA - cae DETRÁS de la placa
+   ============================================ */
+.animated-disc {
+    position: absolute; border-radius: 50%;
+    z-index: 1; /* ★ Dentro de .drop-layer (detrás de la placa) */
+    pointer-events: none;
+    will-change: transform, top;
+}
+
+/* Sombra proyectada en la celda destino */
+.drop-shadow {
+    position: absolute; border-radius: 50%;
+    z-index: 0; /* ★ Debajo de la ficha animada */
+    pointer-events: none;
+    background: radial-gradient(circle, rgba(0,0,0,0.35) 0%, transparent 70%);
+    will-change: transform, opacity;
+}
+
+/* ============================================
+   FICHAS GANADORAS - Pulso verde
+   ============================================ */
+.cell .disc.winning {
+    box-shadow:
+        inset 0 5px 10px rgba(255,255,255,0.30),
+        inset 0 -4px 6px rgba(0,0,0,0.35),
+        0 0 0 4px var(--color-win),
+        0 0 20px rgba(46,204,113,0.6);
+    animation: pulseWin 0.8s ease-in-out infinite alternate;
+}
+
+@keyframes pulseWin {
+    from { box-shadow: inset 0 5px 10px rgba(255,255,255,0.30), inset 0 -4px 6px rgba(0,0,0,0.35), 0 0 0 4px var(--color-win), 0 0 20px rgba(46,204,113,0.4); }
+    to   { box-shadow: inset 0 5px 10px rgba(255,255,255,0.30), inset 0 -4px 6px rgba(0,0,0,0.35), 0 0 0 6px var(--color-win), 0 0 35px rgba(46,204,113,0.7); }
+}
+
+/* ============================================
+   RESULTADO Y CONTROLES
+   ============================================ */
+.result-message { margin-top: 15px; font-size: 1.3rem; font-weight: 700; min-height: 40px; text-align: center; }
+.result-message.win-red { color: var(--color-red); }
+.result-message.win-yellow { color: var(--color-yellow); }
+.result-message.draw { color: var(--color-text-muted); }
+
+.controls { display: flex; gap: 10px; margin: 15px 0 30px; flex-wrap: wrap; justify-content: center; }
+
+.ctrl-btn {
+    padding: 10px 22px; border: none; border-radius: 10px; cursor: pointer;
+    font-size: 0.9rem; font-weight: 600; transition: all 0.3s ease;
+}
+
+.ctrl-btn.restart { background: var(--color-accent); color: white; }
+.ctrl-btn.reset-score { background: transparent; border: 2px solid var(--color-text-muted); color: var(--color-text-muted); }
+.ctrl-btn.back-menu { background: transparent; border: 2px solid #e67e22; color: #e67e22; }
+.ctrl-btn:hover { transform: translateY(-2px); filter: brightness(1.15); }
+
+/* Overlay de victoria */
+.win-overlay {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.7); display: none; align-items: center;
+    justify-content: center; z-index: 100; animation: fadeIn 0.3s ease;
+}
+
+.win-overlay.visible { display: flex; }
+
+.win-modal {
+    background: var(--color-surface); border-radius: 20px; padding: 40px 50px;
+    text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,0.5); animation: modalPop 0.4s ease;
+}
+
+@keyframes modalPop { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+.win-modal .emoji { font-size: 3rem; margin-bottom: 10px; }
+.win-modal h2 { font-size: 1.5rem; margin-bottom: 8px; }
+.win-modal p { color: var(--color-text-muted); margin-bottom: 20px; }
+
+.win-modal .modal-btn {
+    padding: 12px 30px; background: var(--color-accent); border: none; color: white;
+    border-radius: 10px; cursor: pointer; font-size: 1rem; font-weight: 600; transition: all 0.3s ease;
+}
+
+.win-modal .modal-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 20px rgba(52,152,219,0.5); }
+
+/* ============================================
+   RESPONSIVE
+   ============================================ */
+@media (max-width: 600px) {
+    :root { --cell-size: 46px; --gap: 4px; --board-padding: 8px; }
+    h1 { font-size: 1.5rem; margin-top: 10px; }
+    .scoreboard { gap: 10px; }
+    .score-card { padding: 8px 14px; min-width: 90px; }
+    .score-card .score-value { font-size: 1.4rem; }
+    .config-panel { padding: 15px 20px; }
+    .win-modal { padding: 30px; margin: 20px; }
+    .col-indicator { height: 28px; }
+    .col-indicator .preview-disc { width: 22px; height: 22px; }
+    .disc.red, .animated-disc.red { border-width: 2px; }
+    .disc.yellow, .animated-disc.yellow { border-width: 2px; }
+}
+
+@media (max-width: 400px) {
+    :root { --cell-size: 40px; --gap: 3px; --board-padding: 6px; }
+    .disc.red, .animated-disc.red { border-width: 2px; }
+    .disc.yellow, .animated-disc.yellow { border-width: 2px; }
+}
+
+/* Partículas decorativas */
+.particles { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: -1; overflow: hidden; }
+.particle { position: absolute; border-radius: 50%; opacity: 0.1; animation: floatP linear infinite; }
+
+@keyframes floatP {
+    0%   { transform: translateY(100vh) rotate(0deg); }
+    100% { transform: translateY(-100px) rotate(720deg); }
+}
+</style>
+</head>
+<body>
+
+<div class="particles" id="particles"></div>
+
+<h1>⚡ 4 EN LÍNEA ⚡</h1>
+<p class="subtitle">Conecta 4 fichas para ganar</p>
+
+<!-- ============================================
+     PANEL DE CONFIGURACIÓN
+     ============================================ -->
+<div class="config-panel" id="configPanel">
+    <h2>Configurar Partida</h2>
+    <p style="color:var(--color-text-muted);font-size:0.85rem;margin-bottom:8px;">Modo de juego</p>
+    <div class="mode-buttons">
+        <button class="config-btn active" id="btnLocal" onclick="setMode('local')">👥 2 Jugadores</button>
+        <button class="config-btn" id="btnAI" onclick="setMode('ai')">🤖 vs IA</button>
+    </div>
+    <div class="difficulty-section" id="diffSection">
+        <p style="color:var(--color-text-muted);font-size:0.85rem;margin-bottom:8px;">Dificultad</p>
+        <div class="difficulty-buttons">
+            <button class="config-btn active" id="btnEasy" onclick="setDifficulty('easy')">😊 Fácil</button>
+            <button class="config-btn" id="btnNormal" onclick="setDifficulty('normal')">🤔 Normal</button>
+            <button class="config-btn" id="btnHard" onclick="setDifficulty('hard')">🧠 Difícil</button>
+        </div>
+    </div>
+    <button class="start-btn" onclick="startGame()">▶ JUGAR</button>
+</div>
+
+<!-- ============================================
+     ÁREA DE JUEGO
+     ============================================ -->
+<div id="gameArea">
+    <div class="scoreboard">
+        <div class="score-card player1" id="scoreCard1">
+            <div class="player-label">Jugador 1</div>
+            <div class="player-name" id="p1Name">🔴 Rojo</div>
+            <div class="score-value" id="score1">0</div>
+        </div>
+        <div class="vs-badge">VS</div>
+        <div class="score-card player2" id="scoreCard2">
+            <div class="player-label">Jugador 2</div>
+            <div class="player-name" id="p2Name">🟡 Amarillo</div>
+            <div class="score-value" id="score2">0</div>
+        </div>
+    </div>
+
+    <div class="turn-indicator red-turn" id="turnIndicator">Turno de 🔴 Rojo</div>
+
+    <div class="board-wrapper">
+        <div class="column-indicators" id="colIndicators"></div>
+        <div class="board" id="board">
+            <!-- ★ CAPAS DEL TABLERO (la ficha cae entre la 1ª y la 3ª) -->
+            <div class="slot-layer" id="slotLayer"></div>
+            <div class="drop-layer" id="dropLayer"></div>
+            <div class="board-plate" id="boardPlate"></div>
+            <!-- Las .cell se generan por JS y quedan al frente -->
+        </div>
+    </div>
+
+    <div class="result-message" id="resultMessage"></div>
+
+    <div class="controls">
+        <button class="ctrl-btn restart" onclick="resetGame()">🔄 Nueva Partida</button>
+        <button class="ctrl-btn reset-score" onclick="resetScores()">🗑 Reiniciar Marcador</button>
+        <button class="ctrl-btn back-menu" onclick="backToMenu()">⬅ Menú</button>
+    </div>
+</div>
+
+<div class="win-overlay" id="winOverlay">
+    <div class="win-modal">
+        <div class="emoji" id="winEmoji">🏆</div>
+        <h2 id="winTitle">¡Victoria!</h2>
+        <p id="winText"></p>
+        <button class="modal-btn" onclick="closeOverlayAndReset()">Continuar Jugando</button>
+    </div>
+</div>
+
+<script>
+/* ================================================================
+   CONSTANTES Y ESTADO GLOBAL
+   ================================================================ */
+const ROWS = 6, COLS = 7, EMPTY = 0, PLAYER1 = 1, PLAYER2 = 2;
+
+let board = [];
+let currentPlayer = PLAYER1;
+let gameActive = false;
+let gameMode = 'local';
+let difficulty = 'easy';
+let scores = { 1: 0, 2: 0 };
+let isAnimating = false;
+
+/* Referencias DOM */
+const boardEl = document.getElementById('board');
+const slotLayerEl = document.getElementById('slotLayer');
+const dropLayerEl = document.getElementById('dropLayer');
+const boardPlateEl = document.getElementById('boardPlate');
+const colIndicatorsEl = document.getElementById('colIndicators');
+const turnIndicator = document.getElementById('turnIndicator');
+const resultMessage = document.getElementById('resultMessage');
+const configPanel = document.getElementById('configPanel');
+const gameArea = document.getElementById('gameArea');
+
+/* ================================================================
+   CONFIGURACIÓN DE PARTIDA (menú inicial)
+   ================================================================ */
+function setMode(mode) {
+    gameMode = mode;
+    document.getElementById('btnLocal').classList.toggle('active', mode === 'local');
+    document.getElementById('btnAI').classList.toggle('active', mode === 'ai');
+    document.getElementById('diffSection').classList.toggle('visible', mode === 'ai');
+}
+
+function setDifficulty(diff) {
+    difficulty = diff;
+    document.getElementById('btnEasy').classList.toggle('active', diff === 'easy');
+    document.getElementById('btnNormal').classList.toggle('active', diff === 'normal');
+    document.getElementById('btnHard').classList.toggle('active', diff === 'hard');
+}
+
+function startGame() {
+    configPanel.style.display = 'none';
+    gameArea.style.display = 'flex';
+    document.getElementById('p2Name').textContent = gameMode === 'ai' ? '🟡 IA' : '🟡 Amarillo';
+    initBoard();
+}
+
+function backToMenu() {
+    configPanel.style.display = 'block';
+    gameArea.style.display = 'none';
+    gameActive = false;
+}
+
+/* ================================================================
+   INICIALIZACIÓN DEL TABLERO
+   ================================================================ */
+function initBoard() {
+    board = Array.from({ length: ROWS }, () => Array(COLS).fill(EMPTY));
+    currentPlayer = PLAYER1;
+    gameActive = true;
+    isAnimating = false;
+
+    resultMessage.textContent = '';
+    resultMessage.className = 'result-message';
+
+    buildBoardDOM();
+    buildColumnIndicators();
+    updateTurnIndicator();
+    updateScoreCards();
+}
+
+/* ★ CAMBIO: Ahora construimos también las capas (slots y placa),
+   y solo eliminamos las celdas al reconstruir (sin borrar las capas) */
+function buildBoardDOM() {
+    // Eliminar solo las celdas anteriores (las capas permanecen)
+    boardEl.querySelectorAll('.cell').forEach(c => c.remove());
+    dropLayerEl.innerHTML = '';
+
+    // Construir agujeros oscuros (capa trasera) y placa (capa frontal)
+    slotLayerEl.innerHTML = '';
+    boardPlateEl.innerHTML = '';
+    for (let i = 0; i < ROWS * COLS; i++) {
+        const slot = document.createElement('div');
+        slot.classList.add('slot');
+        slotLayerEl.appendChild(slot);
+
+        const tile = document.createElement('div');
+        tile.classList.add('plate-cell');
+        boardPlateEl.appendChild(tile);
+    }
+
+    // Celdas de interacción (al frente, con z-index 3)
+    for (let row = 0; row < ROWS; row++) {
+        for (let col = 0; col < COLS; col++) {
+            const cell = document.createElement('div');
+            cell.classList.add('cell');
+            cell.dataset.row = row;
+            cell.dataset.col = col;
+            cell.addEventListener('click', () => handleColumnClick(col));
+            boardEl.appendChild(cell);
+        }
+    }
+}
+
+function buildColumnIndicators() {
+    colIndicatorsEl.innerHTML = '';
+    for (let col = 0; col < COLS; col++) {
+        const indicator = document.createElement('div');
+        indicator.classList.add('col-indicator');
+        indicator.dataset.col = col;
+        const preview = document.createElement('div');
+        preview.classList.add('preview-disc');
+        updatePreviewColor(preview);
+        indicator.appendChild(preview);
+        indicator.addEventListener('click', () => handleColumnClick(col));
+        indicator.addEventListener('mouseenter', () => highlightColumn(col, true));
+        indicator.addEventListener('mouseleave', () => highlightColumn(col, false));
+        colIndicatorsEl.appendChild(indicator);
+    }
+}
+
+function updatePreviewColor(preview) {
+    preview.style.background = currentPlayer === PLAYER1 ? 'var(--color-red)' : 'var(--color-yellow)';
+}
+
+/* ================================================================
+   INTERACCIÓN CON EL TABLERO
+   ================================================================ */
+function highlightColumn(col, show) {
+    for (let row = 0; row < ROWS; row++) {
+        const cell = getCellElement(row, col);
+        if (cell) cell.classList.toggle('col-hovered', show && board[row][col] === EMPTY);
+    }
+}
+
+function getCellElement(row, col) {
+    return boardEl.querySelector(`.cell[data-row="${row}"][data-col="${col}"]`);
+}
+
+function handleColumnClick(col) {
+    if (!gameActive || isAnimating) return;
+    if (gameMode === 'ai' && currentPlayer === PLAYER2) return;
+    dropDisc(col, currentPlayer);
+}
+
+/* ================================================================
+   SISTEMA DE ANIMACIÓN FÍSICA - CAÍDA CON REBOTE REALISTA
+   ★ La ficha cae DETRÁS de la placa frontal (.drop-layer)
+   ================================================================ */
+
+/** Parámetros físicos de la animación */
+const PHYSICS = {
+    GRAVITY: 2800,
+    RESTITUTION: 0.35,
+    MIN_BOUNCE_VEL: 60,
+    MAX_BOUNCES: 3,
+    SQUASH_FACTOR: 0.35,
+    SETTLE_TIME: 80
+};
+
+/**
+ * Suelta una ficha en la columna con animación física completa.
+ * ★ CAMBIO: La ficha y la sombra se agregan a .drop-layer,
+ * que está DETRÁS de la placa frontal del tablero.
+ */
+function dropDisc(col, player) {
+    const row = findLowestEmptyRow(col);
+    if (row === -1) return; // Columna llena
+
+    isAnimating = true;
+
+    /* --- 1. Registrar la ficha en la matriz lógica --- */
+    board[row][col] = player;
+
+    /* --- 2. Calcular posiciones en píxeles del DOM --- */
+    const rootStyle = getComputedStyle(document.documentElement);
+    const cellSize = parseInt(rootStyle.getPropertyValue('--cell-size'));
+    const gap = parseInt(rootStyle.getPropertyValue('--gap'));
+    const boardPadding = parseInt(rootStyle.getPropertyValue('--board-padding'));
+
+    const targetX = boardPadding + col * (cellSize + gap);
+    const targetY = boardPadding + row * (cellSize + gap);
+
+    /* --- 3. ★ Crear la ficha animada en la capa de caída (detrás de la placa) --- */
+    const disc = document.createElement('div');
+    disc.classList.add('animated-disc', 'disc', player === PLAYER1 ? 'red' : 'yellow');
+    disc.style.width = cellSize + 'px';
+    disc.style.height = cellSize + 'px';
+    disc.style.left = targetX + 'px';
+    disc.style.top = -cellSize + 'px';
+
+    dropLayerEl.appendChild(disc);
+
+    /* --- 4. ★ Crear sombra proyectada también en la capa de caída --- */
+    const shadow = document.createElement('div');
+    shadow.classList.add('drop-shadow');
+    shadow.style.width = cellSize * 0.8 + 'px';
+    shadow.style.height = cellSize * 0.3 + 'px';
+    shadow.style.left = targetX + (cellSize * 0.1) + 'px';
+    shadow.style.top = targetY + cellSize * 0.65 + 'px';
+    shadow.style.opacity = '0';
+    dropLayerEl.appendChild(shadow);
+
+    /* --- 5. Iniciar la simulación física --- */
+    startDropSimulation(disc, shadow, targetX, targetY, cellSize, row, col, player);
+}
+
+/**
+ * Motor de simulación física para la caída de la ficha.
+ */
+function startDropSimulation(disc, shadow, targetX, targetY, cellSize, targetRow, targetCol, player) {
+    let velocity = 0;
+    let posY = -cellSize;
+    let bounceCount = 0;
+    let lastTime = null;
+    let settled = false;
+    let settleTimer = 0;
+
+    function animationFrame(timestamp) {
+        if (!lastTime) lastTime = timestamp;
+        const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+        lastTime = timestamp;
+
+        if (!settled) {
+            /* --- FASE DE CAÍDA / REBOTE --- */
+            velocity += PHYSICS.GRAVITY * dt;
+            posY += velocity * dt;
+
+            if (posY >= targetY) {
+                posY = targetY;
+                bounceCount++;
+
+                if (bounceCount > PHYSICS.MAX_BOUNCES || Math.abs(velocity) < PHYSICS.MIN_BOUNCE_VEL) {
+                    settled = true;
+                    settleTimer = timestamp;
+
+                    setTimeout(() => {
+                        finishDrop(disc, shadow, targetRow, targetCol, player);
+                    }, PHYSICS.SETTLE_TIME);
+
+                    return;
+                } else {
+                    /* --- REBOTE INTERMEDIO --- */
+                    velocity = -velocity * PHYSICS.RESTITUTION;
+
+                    const impactStrength = Math.min(Math.abs(velocity) / 800, 1);
+                    disc.style.transform = `scaleX(${1 + PHYSICS.SQUASH_FACTOR * impactStrength}) scaleY(${1 - PHYSICS.SQUASH_FACTOR * impactStrength * 0.7})`;
+
+                    shadow.style.opacity = String(0.3 + impactStrength * 0.4);
+                }
+            } else {
+                /* --- CAÍDA LIBRE SIN ESTIRAMIENTO --- */
+                const progress = Math.max(0, (posY + cellSize) / (targetY + cellSize));
+                shadow.style.opacity = String(progress * 0.4);
+                shadow.style.transform = `scale(${0.5 + progress * 0.5})`;
+
+                disc.style.transform = 'scaleX(1) scaleY(1)';
+            }
+
+            disc.style.top = posY + 'px';
+            requestAnimationFrame(animationFrame);
+
+        } else {
+            /* --- FASE DE ASENTAMIENTO --- */
+            const elapsed = timestamp - settleTimer;
+            const progress = Math.min(elapsed / PHYSICS.SETTLE_TIME, 1);
+
+            const eased = 1 - Math.pow(1 - progress, 3);
+            const scaleX = (1 + PHYSICS.SQUASH_FACTOR * 0.5) * (1 - eased) + 1 * eased;
+            const scaleY = (1 - PHYSICS.SQUASH_FACTOR * 0.6) * (1 - eased) + 1 * eased;
+            disc.style.transform = `scaleX(${scaleX}) scaleY(${scaleY})`;
+
+            if (progress < 1) {
+                requestAnimationFrame(animationFrame);
+            }
+        }
+    }
+
+    requestAnimationFrame(animationFrame);
+}
+
+/**
+ * Finaliza la animación: crea la ficha definitiva en su celda.
+ * ★ La ficha definitiva vive dentro de .cell (z-index 3),
+ *   es decir, AL FRENTE de la placa, con sus brillos intactos.
+ */
+function finishDrop(discElement, shadowElement, row, col, player) {
+    discElement.remove();
+    shadowElement.remove();
+
+    const cell = getCellElement(row, col);
+    const finalDisc = document.createElement('div');
+    finalDisc.classList.add('disc', player === PLAYER1 ? 'red' : 'yellow');
+    cell.appendChild(finalDisc);
+
+    isAnimating = false;
+
+    const winCells = checkWin(row, col, player);
+    if (winCells) { endGame(player, winCells); return; }
+    if (checkDraw()) { endGame(null, null); return; }
+
+    currentPlayer = currentPlayer === PLAYER1 ? PLAYER2 : PLAYER1;
+    updateTurnIndicator();
+    updateScoreCards();
+    updateAllPreviews();
+
+    if (gameMode === 'ai' && currentPlayer === PLAYER2 && gameActive) {
+        setTimeout(makeAIMove, 600);
+    }
+}
+
+/* ================================================================
+   UTILIDADES DEL TABLERO
+   ================================================================ */
+function findLowestEmptyRow(col) {
+    for (let row = ROWS - 1; row >= 0; row--) {
+        if (board[row][col] === EMPTY) return row;
+    }
+    return -1;
+}
+
+function updateAllPreviews() {
+    colIndicatorsEl.querySelectorAll('.preview-disc').forEach(p => updatePreviewColor(p));
+}
+
+/* ================================================================
+   DETECCIÓN DE VICTORIA Y EMPATE
+   ================================================================ */
+function checkWin(row, col, player) {
+    const directions = [
+        [[0, 1], [0, -1]], [[1, 0], [-1, 0]],
+        [[1, 1], [-1, -1]], [[1, -1], [-1, 1]]
+    ];
+
+    for (const [dir1, dir2] of directions) {
+        let cells = [[row, col]];
+        for (const [dr, dc] of [dir1, dir2]) {
+            let r = row + dr, c = col + dc;
+            while (r >= 0 && r < ROWS && c >= 0 && c < COLS && board[r][c] === player) {
+                cells.push([r, c]);
+                r += dr; c += dc;
+            }
+        }
+        if (cells.length >= 4) return cells;
+    }
+    return null;
+}
+
+function checkDraw() { return board[0].every(cell => cell !== EMPTY); }
+
+/* ================================================================
+   FIN DE PARTIDA
+   ================================================================ */
+function endGame(winner, winCells) {
+    gameActive = false;
+
+    if (winner) {
+        scores[winner]++;
+        updateScoreDisplay();
+
+        if (winCells) {
+            winCells.forEach(([r, c]) => {
+                const disc = getCellElement(r, c).querySelector('.disc');
+                if (disc) disc.classList.add('winning');
+            });
+        }
+
+        const winnerName = winner === PLAYER1 ? '🔴 Rojo' :
+                           (gameMode === 'ai' ? '🟡 IA' : '🟡 Amarillo');
+        resultMessage.textContent = `¡${winnerName} gana! 🎉`;
+        resultMessage.className = `result-message ${winner === PLAYER1 ? 'win-red' : 'win-yellow'}`;
+
+        setTimeout(() => showWinOverlay(winner), 1200);
+    } else {
+        resultMessage.textContent = '¡Empate! Tablero lleno 🤝';
+        resultMessage.className = 'result-message draw';
+    }
+}
+
+function showWinOverlay(winner) {
+    const overlay = document.getElementById('winOverlay');
+    const emoji = document.getElementById('winEmoji');
+    const title = document.getElementById('winTitle');
+    const text = document.getElementById('winText');
+
+    if (winner === PLAYER1) {
+        emoji.textContent = '🔴🏆';
+        title.textContent = '¡Rojo Gana!';
+        title.style.color = 'var(--color-red)';
+    } else {
+        emoji.textContent = '🟡🏆';
+        title.textContent = gameMode === 'ai' ? '¡La IA Gana!' : '¡Amarillo Gana!';
+        title.style.color = 'var(--color-yellow)';
+    }
+
+    text.textContent = `Marcador: ${scores[PLAYER1]} - ${scores[PLAYER2]}`;
+    overlay.classList.add('visible');
+}
+
+function closeOverlayAndReset() {
+    document.getElementById('winOverlay').classList.remove('visible');
+    resetGame();
+}
+
+/* ================================================================
+   ACTUALIZACIÓN DE UI
+   ================================================================ */
+function updateTurnIndicator() {
+    if (currentPlayer === PLAYER1) {
+        turnIndicator.textContent = 'Turno de 🔴 Rojo';
+        turnIndicator.className = 'turn-indicator red-turn';
+    } else {
+        const name = gameMode === 'ai' ? 'IA 🟡' : '🟡 Amarillo';
+        turnIndicator.textContent = `Turno de ${name}`;
+        turnIndicator.className = 'turn-indicator yellow-turn';
+    }
+}
+
+function updateScoreCards() {
+    document.getElementById('scoreCard1').classList.toggle('active-turn', currentPlayer === PLAYER1 && gameActive);
+    document.getElementById('scoreCard2').classList.toggle('active-turn', currentPlayer === PLAYER2 && gameActive);
+}
+
+function updateScoreDisplay() {
+    document.getElementById('score1').textContent = scores[PLAYER1];
+    document.getElementById('score2').textContent = scores[PLAYER2];
+}
+
+/* ================================================================
+   REINICIAR
+   ================================================================ */
+function resetGame() { initBoard(); }
+
+function resetScores() {
+    scores = { 1: 0, 2: 0 };
+    updateScoreDisplay();
+    resetGame();
+}
+
+/* ================================================================
+   INTELIGENCIA ARTIFICIAL
+   ================================================================ */
+function makeAIMove() {
+    if (!gameActive || isAnimating) return;
+    let col;
+    switch (difficulty) {
+        case 'easy':   col = aiEasy(); break;
+        case 'normal': col = aiNormal(); break;
+        case 'hard':   col = aiHard(); break;
+        default:       col = aiEasy();
+    }
+    if (col !== -1) dropDisc(col, PLAYER2);
+}
+
+function aiEasy() {
+    const a = getAvailableColumns();
+    return a.length > 0 ? a[Math.floor(Math.random() * a.length)] : -1;
+}
+
+function aiNormal() {
+    let col = findWinningMove(PLAYER2);
+    if (col !== -1) return col;
+    col = findWinningMove(PLAYER1);
+    if (col !== -1) return col;
+    const a = getAvailableColumns();
+    if (a.length === 0) return -1;
+    a.sort((x, y) => Math.abs(x - 3) - Math.abs(y - 3));
+    const top = a.slice(0, Math.min(3, a.length));
+    return top[Math.floor(Math.random() * top.length)];
+}
+
+function aiHard() {
+    let col = findWinningMove(PLAYER2);
+    if (col !== -1) return col;
+    col = findWinningMove(PLAYER1);
+    if (col !== -1) return col;
+    const a = getAvailableColumns();
+    if (a.length === 0) return -1;
+    a.sort((x, y) => Math.abs(x - 3) - Math.abs(y - 3));
+    let bestScore = -Infinity, bestCol = a[0];
+    for (const c of a) {
+        const row = findLowestEmptyRow(c);
+        board[row][c] = PLAYER2;
+        const score = minimax(board, 4, false, -Infinity, Infinity);
+        board[row][c] = EMPTY;
+        if (score > bestScore) { bestScore = score; bestCol = c; }
+    }
+    return bestCol;
+}
+
+function minimax(bs, depth, isMax, alpha, beta) {
+    if (depth === 0 || checkWinExists(bs, PLAYER2) || checkWinExists(bs, PLAYER1))
+        return evaluateBoard(bs);
+    const a = getAvailableColumnsFromBoard(bs);
+    if (a.length === 0) return 0;
+    if (isMax) {
+        let best = -Infinity;
+        for (const c of a) {
+            const r = findLowestEmptyRowInBoard(bs, c);
+            bs[r][c] = PLAYER2;
+            best = Math.max(best, minimax(bs, depth - 1, false, alpha, beta));
+            bs[r][c] = EMPTY;
+            alpha = Math.max(alpha, best);
+            if (beta <= alpha) break;
+        }
+        return best;
+    } else {
+        let best = Infinity;
+        for (const c of a) {
+            const r = findLowestEmptyRowInBoard(bs, c);
+            bs[r][c] = PLAYER1;
+            best = Math.min(best, minimax(bs, depth - 1, true, alpha, beta));
+            bs[r][c] = EMPTY;
+            beta = Math.min(beta, best);
+            if (beta <= alpha) break;
+        }
+        return best;
+    }
+}
+
+function evaluateBoard(bs) {
+    let score = 0;
+    for (let r = 0; r < ROWS; r++) {
+        if (bs[r][3] === PLAYER2) score += 3;
+        if (bs[r][3] === PLAYER1) score -= 3;
+    }
+    for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+            if (c + 3 < COLS) score += evalWin([bs[r][c], bs[r][c+1], bs[r][c+2], bs[r][c+3]]);
+            if (r + 3 < ROWS) score += evalWin([bs[r][c], bs[r+1][c], bs[r+2][c], bs[r+3][c]]);
+            if (r + 3 < ROWS && c + 3 < COLS) score += evalWin([bs[r][c], bs[r+1][c+1], bs[r+2][c+2], bs[r+3][c+3]]);
+            if (r + 3 < ROWS && c - 3 >= 0) score += evalWin([bs[r][c], bs[r+1][c-1], bs[r+2][c-2], bs[r+3][c-3]]);
+        }
+    }
+    return score;
+}
+
+function evalWin(w) {
+    const o = w.filter(c => c === PLAYER1).length;
+    const a = w.filter(c => c === PLAYER2).length;
+    const e = w.filter(c => c === EMPTY).length;
+    if (a === 4) return 100000;
+    if (o === 4) return -100000;
+    if (a === 3 && e === 1) return 50;
+    if (a === 2 && e === 2) return 10;
+    if (o === 3 && e === 1) return -80;
+    if (o === 2 && e === 2) return -5;
+    return 0;
+}
+
+function findWinningMove(player) {
+    for (let col = 0; col < COLS; col++) {
+        const row = findLowestEmptyRow(col);
+        if (row === -1) continue;
+        board[row][col] = player;
+        const wins = checkWin(row, col, player);
+        board[row][col] = EMPTY;
+        if (wins) return col;
+    }
+    return -1;
+}
+
+function getAvailableColumns() {
+    const c = [];
+    for (let i = 0; i < COLS; i++) if (board[0][i] === EMPTY) c.push(i);
+    return c;
+}
+
+function getAvailableColumnsFromBoard(bs) {
+    const c = [];
+    for (let i = 0; i < COLS; i++) if (bs[0][i] === EMPTY) c.push(i);
+    return c;
+}
+
+function findLowestEmptyRowInBoard(bs, col) {
+    for (let r = ROWS - 1; r >= 0; r--) if (bs[r][col] === EMPTY) return r;
+    return -1;
+}
+
+function checkWinExists(bs, player) {
+    for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+            if (bs[r][c] !== player) continue;
+            for (const [dr, dc] of [[0,1],[1,0],[1,1],[1,-1]]) {
+                let count = 1;
+                for (let i = 1; i < 4; i++) {
+                    const nr = r + dr*i, nc = c + dc*i;
+                    if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS && bs[nr][nc] === player) count++;
+                    else break;
+                }
+                if (count >= 4) return true;
+            }
+        }
+    }
+    return false;
+}
+
+/* ================================================================
+   PARTÍCULAS DECORATIVAS
+   ================================================================ */
+function createParticles() {
+    const container = document.getElementById('particles');
+    const colors = ['#e74c3c', '#f1c40f', '#3498db', '#2ecc71'];
+    for (let i = 0; i < 20; i++) {
+        const p = document.createElement('div');
+        p.classList.add('particle');
+        const s = Math.random() * 6 + 3;
+        p.style.width = s + 'px'; p.style.height = s + 'px';
+        p.style.background = colors[Math.floor(Math.random() * colors.length)];
+        p.style.left = Math.random() * 100 + '%';
+        p.style.animationDuration = (Math.random() * 15 + 10) + 's';
+        p.style.animationDelay = Math.random() * 10 + 's';
+        container.appendChild(p);
+    }
+}
+
+document.addEventListener('DOMContentLoaded', createParticles);
+
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+        const o = document.getElementById('winOverlay');
+        if (o.classList.contains('visible')) closeOverlayAndReset();
+    }
+});
+</script>
+</body>
+</html>

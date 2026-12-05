@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🐍 Retro Snake</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #0a0a16;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    font-family: 'Press Start 2P', monospace, sans-serif;
+    color: #fff;
+    overflow: hidden;
+  }
+
+  /* --- Scanline retro overlay --- */
+  body::after {
+    content: '';
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      rgba(0,0,0,0.08) 0px,
+      rgba(0,0,0,0.08) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+    pointer-events: none;
+    z-index: 100;
+  }
+
+  .game-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 604px;
+    padding: 8px 4px;
+  }
+
+  .title {
+    font-size: 18px;
+    background: linear-gradient(to right, #4ade80, #22d3ee, #a78bfa);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    text-shadow: none;
+    animation: titleGlow 3s ease-in-out infinite;
+  }
+
+  @keyframes titleGlow {
+    0%, 100% { filter: brightness(1); }
+    50% { filter: brightness(1.4); }
+  }
+
+  .score-display {
+    font-size: 13px;
+    color: #facc15;
+    text-shadow: 0 0 10px rgba(250,204,21,0.5);
+  }
+
+  .high-score {
+    font-size: 10px;
+    color: #818cf8;
+  }
+
+  canvas#gameCanvas {
+    border: 3px solid #2a2a4a;
+    border-radius: 6px;
+    box-shadow:
+      0 0 30px rgba(74, 222, 128, 0.1),
+      0 0 60px rgba(34, 211, 238, 0.05),
+      inset 0 0 30px rgba(0,0,0,0.5);
+    background: #0f0f2a;
+    image-rendering: pixelated;
+  }
+
+  .controls-hint {
+    font-size: 8px;
+    color: #4a4a6a;
+    letter-spacing: 1px;
+    margin-top: 4px;
+  }
+
+  /* --- Overlays --- */
+  .overlay {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(5, 5, 20, 0.92);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 50;
+    flex-direction: column;
+    gap: 24px;
+    transition: opacity 0.5s;
+  }
+
+  .overlay.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .overlay-title {
+    font-size: 36px;
+    animation: floatTitle 2s ease-in-out infinite;
+  }
+
+  @keyframes floatTitle {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+  }
+
+  .overlay-title.start-title {
+    background: linear-gradient(to right, #4ade80, #22d3ee, #a78bfa, #f472b6);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .overlay-title.death-title {
+    color: #ef4444;
+    text-shadow: 0 0 20px rgba(239,68,68,0.5);
+    animation: shakeTitle 0.6s ease-in-out;
+  }
+
+  @keyframes shakeTitle {
+    0%, 100% { transform: translateX(0); }
+    10%, 30%, 50%, 70%, 90% { transform: translateX(-4px); }
+    20%, 40%, 60%, 80% { transform: translateX(4px); }
+  }
+
+  .overlay-score {
+    font-size: 14px;
+    color: #facc15;
+  }
+
+  .overlay-highscore {
+    font-size: 11px;
+    color: #818cf8;
+  }
+
+  .btn {
+    padding: 14px 40px;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 14px;
+    border: 2px solid;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 1px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn-start {
+    background: transparent;
+    color: #4ade80;
+    border-color: #4ade80;
+  }
+
+  .btn-start:hover {
+    background: #4ade80;
+    color: #0a0a16;
+    box-shadow: 0 0 30px rgba(74,222,128,0.4);
+    transform: scale(1.05);
+  }
+
+  .btn-restart {
+    background: transparent;
+    color: #f472b6;
+    border-color: #f472b6;
+  }
+
+  .btn-restart:hover {
+    background: #f472b6;
+    color: #0a0a16;
+    box-shadow: 0 0 30px rgba(244,114,182,0.4);
+    transform: scale(1.05);
+  }
+
+  .fruit-legend {
+    display: flex;
+    gap: 20px;
+    font-size: 9px;
+    color: #6a6a8a;
+  }
+
+  .fruit-legend span { display: flex; align-items: center; gap: 4px; }
+
+  /* --- Score popup animation --- */
+  @keyframes scorePopIn {
+    0% { transform: scale(0) translateY(0); opacity: 1; }
+    50% { transform: scale(1.2) translateY(-20px); opacity: 1; }
+    100% { transform: scale(0.8) translateY(-50px); opacity: 0; }
+  }
+
+  /* --- Death flash on canvas border --- */
+  @keyframes borderFlash {
+    0%, 100% { border-color: #2a2a4a; box-shadow: 0 0 30px rgba(74,222,128,0.1); }
+    25% { border-color: #ef4444; box-shadow: 0 0 40px rgba(239,68,68,0.6); }
+    50% { border-color: #f97316; box-shadow: 0 0 30px rgba(249,115,22,0.4); }
+    75% { border-color: #ef4444; box-shadow: 0 0 20px rgba(239,68,68,0.3); }
+  }
+
+  canvas.death-flash {
+    animation: borderFlash 0.8s ease-out;
+  }
+
+  /* --- CRT flicker on death --- */
+  @keyframes crtFlicker {
+    0% { opacity: 1; }
+    5% { opacity: 0.6; }
+    10% { opacity: 1; }
+    15% { opacity: 0.8; }
+    20% { opacity: 1; }
+    30% { opacity: 0.7; }
+    40% { opacity: 1; }
+    100% { opacity: 1; }
+  }
+
+  canvas.crt-flicker {
+    animation: crtFlicker 1s ease-out;
+  }
+
+  /* --- Particle burst for eating --- */
+  @keyframes particleFade {
+    0% { transform: scale(1); opacity: 1; }
+    100% { transform: scale(0); opacity: 0; }
+  }
+</style>
+</head>
+<body>
+
+<!-- START SCREEN -->
+<div class="overlay" id="startScreen">
+  <div class="overlay-title start-title">🐍 SNAKE</div>
+  <div class="fruit-legend">
+    <span>🍎 +10</span>
+    <span>🍊 +20</span>
+    <span>🍓 +30</span>
+    <span>🍍 +50</span>
+  </div>
+  <button class="btn btn-start" onclick="startGame()">JUGAR</button>
+  <div style="font-size:8px; color:#4a4a6a;">o presiona ENTER</div>
+</div>
+
+<!-- GAME OVER SCREEN -->
+<div class="overlay hidden" id="deathScreen">
+  <div class="overlay-title death-title">GAME OVER</div>
+  <div class="overlay-score" id="finalScore"></div>
+  <div class="overlay-highscore" id="finalHigh"></div>
+  <button class="btn btn-restart" onclick="startGame()">REINTENTAR</button>
+  <div style="font-size:8px; color:#4a4a6a;">o presiona ENTER / R</div>
+</div>
+
+<div class="game-container">
+  <div class="header">
+    <div class="title">SNAKE</div>
+    <div>
+      <div class="score-display">SCORE: <span id="scoreVal">0</span></div>
+      <div class="high-score">HI: <span id="highVal">0</span></div>
+    </div>
+  </div>
+  <canvas id="gameCanvas" width="600" height="600"></canvas>
+  <div class="controls-hint">← → ↑ ↓ / W A S D &nbsp;|&nbsp; P = PAUSA</div>
+</div>
+
+<script>
+// ─── CONFIG ──────────────────────────────────────────
+const canvas = document.getElementById('gameCanvas');
+const c = canvas.getContext('2d');
+const CELL = 20;
+const COLS = canvas.width / CELL;   // 30
+const ROWS = canvas.height / CELL;  // 30
+let isFinish = false;
+
+const FRUITS = [
+  { emoji: '🍎', name: 'apple',      points: 10, color: '#ef4444', glow: 'rgba(239,68,68,', weight: 50 },
+  { emoji: '🍊', name: 'orange',     points: 20, color: '#f97316', glow: 'rgba(249,115,22,', weight: 30 },
+  { emoji: '🍓', name: 'strawberry', points: 30, color: '#ec4899', glow: 'rgba(236,72,153,', weight: 15 },
+  { emoji: '🍍', name: 'pineapple',  points: 50, color: '#eab308', glow: 'rgba(234,179,8,',  weight: 5  },
+];
+
+const SNAKE_COLORS = {
+  head: '#4ade80',
+  body1: '#22c55e',
+  body2: '#16a34a',
+  eye: '#fff',
+  pupil: '#111',
+  tongue: '#ef4444',
+};
+
+// ─── STATE ───────────────────────────────────────────
+let snake, dir, nextDir, food, score, highScore, gameRunning, paused;
+let lastMove, moveInterval, animFrame;
+let particles = [];
+let scorePopups = [];
+let deathAnim = { active: false, frame: 0, totalFrames: 45 };
+let foodPulse = 0;
+let tailWag = 0;
+
+highScore = parseInt(localStorage.getItem('snakeHigh') || '0');
+document.getElementById('highVal').textContent = highScore;
+
+// ─── FRUIT SELECTION (weighted random) ──────────────
+function pickFruit() {
+  const totalWeight = FRUITS.reduce((s, f) => s + f.weight, 0);
+  let r = Math.random() * totalWeight;
+  for (const f of FRUITS) {
+    r -= f.weight;
+    if (r <= 0) return { ...f };
+  }
+  return { ...FRUITS[0] };
+}
+
+// ─── SPAWN FOOD ──────────────────────────────────────
+function spawnFood() {
+  let pos;
+  do {
+    pos = {
+      x: Math.floor(Math.random() * COLS),
+      y: Math.floor(Math.random() * ROWS)
+    };
+  } while (snake.some(s => s.x === pos.x && s.y === pos.y));
+
+  const fruit = pickFruit();
+  food = { ...pos, ...fruit, spawnTime: performance.now(), animPhase: 0 };
+}
+
+// ─── INIT ────────────────────────────────────────────
+function initGame() {
+  const cx = Math.floor(COLS / 2);
+  const cy = Math.floor(ROWS / 2);
+  snake = [
+    { x: cx, y: cy },
+    { x: cx - 1, y: cy },
+    { x: cx - 2, y: cy },
+    { x: cx - 3, y: cy },
+  ];
+  dir = { x: 1, y: 0 };
+  nextDir = { x: 1, y: 0 };
+  score = 0;
+  paused = false;
+  moveInterval = 120;
+  lastMove = performance.now();
+  particles = [];
+  scorePopups = [];
+  deathAnim = { active: false, frame: 0, totalFrames: 45 };
+  document.getElementById('scoreVal').textContent = '0';
+  spawnFood();
+}
+
+// ─── PARTICLES ───────────────────────────────────────
+function emitParticles(x, y, color, count) {
+  for (let i = 0; i < count; i++) {
+    const angle = (Math.PI * 2 / count) * i + Math.random() * 0.5;
+    const speed = 1.5 + Math.random() * 3;
+    particles.push({
+      x: x * CELL + CELL / 2,
+      y: y * CELL + CELL / 2,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      life: 1,
+      decay: 0.015 + Math.random() * 0.02,
+      size: 2 + Math.random() * 4,
+      color: color,
+    });
+  }
+}
+
+function emitDeathParticles() {
+  snake.forEach((seg, i) => {
+    setTimeout(() => {
+      emitParticles(seg.x, seg.y, '#ef4444', 6);
+      emitParticles(seg.x, seg.y, '#f97316', 4);
+    }, i * 40);
+  });
+}
+
+function updateParticles() {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy += 0.05; // gravity
+    p.life -= p.decay;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+}
+
+function drawParticles() {
+  particles.forEach(p => {
+    c.globalAlpha = p.life;
+    c.fillStyle = p.color;
+    c.beginPath();
+    c.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+    c.fill();
+  });
+  c.globalAlpha = 1;
+}
+
+// ─── SCORE POPUPS ────────────────────────────────────
+function addScorePopup(x, y, text, color) {
+  scorePopups.push({
+    x: x * CELL + CELL / 2,
+    y: y * CELL,
+    text,
+    color,
+    life: 1,
+    decay: 0.02,
+  });
+}
+
+function updateScorePopups() {
+  for (let i = scorePopups.length - 1; i >= 0; i--) {
+    const p = scorePopups[i];
+    p.y -= 1;
+    p.life -= p.decay;
+    if (p.life <= 0) scorePopups.splice(i, 1);
+  }
+}
+
+function drawScorePopups() {
+  scorePopups.forEach(p => {
+    c.globalAlpha = p.life;
+    c.fillStyle = p.color;
+    c.font = 'bold 14px "Press Start 2P", monospace';
+    c.textAlign = 'center';
+    c.fillText(p.text, p.x, p.y);
+  });
+  c.globalAlpha = 1;
+  c.textAlign = 'start';
+}
+
+// ─── DRAWING ─────────────────────────────────────────
+function drawBackground() {
+  // Dark grid
+  c.fillStyle = '#0f0f2a';
+  c.fillRect(0, 0, canvas.width, canvas.height);
+
+  c.strokeStyle = 'rgba(74, 222, 128, 0.03)';
+  c.lineWidth = 0.5;
+  for (let r = 0; r <= ROWS; r++) {
+    c.beginPath();
+    c.moveTo(0, r * CELL);
+    c.lineTo(canvas.width, r * CELL);
+    c.stroke();
+  }
+  for (let col = 0; col <= COLS; col++) {
+    c.beginPath();
+    c.moveTo(col * CELL, 0);
+    c.lineTo(col * CELL, canvas.height);
+    c.stroke();
+  }
+}
+
+function drawFood(time) {
+  if (!food) return;
+  const elapsed = time - food.spawnTime;
+  const pulse = Math.sin(elapsed * 0.004) * 0.15 + 1;
+  const bounce = Math.abs(Math.sin(elapsed * 0.003)) * 3;
+  const rotation = Math.sin(elapsed * 0.002) * 0.15;
+
+  const cx = food.x * CELL + CELL / 2;
+  const cy = food.y * CELL + CELL / 2 - bounce;
+  const size = (CELL - 4) * pulse;
+
+  // Glow
+  const glowSize = size * 1.8;
+  const gradient = c.createRadialGradient(cx, cy, size * 0.3, cx, cy, glowSize);
+  gradient.addColorStop(0, food.glow + '0.25)');
+  gradient.addColorStop(1, food.glow + '0)');
+  c.fillStyle = gradient;
+  c.beginPath();
+  c.arc(cx, cy, glowSize, 0, Math.PI * 2);
+  c.fill();
+
+  // Sparkle ring for rare fruits
+  if (food.points >= 30) {
+    const sparkleCount = food.points >= 50 ? 8 : 5;
+    for (let i = 0; i < sparkleCount; i++) {
+      const angle = (Math.PI * 2 / sparkleCount) * i + elapsed * 0.003;
+      const dist = size * 0.9 + Math.sin(elapsed * 0.005 + i) * 3;
+      const sx = cx + Math.cos(angle) * dist;
+      const sy = cy + Math.sin(angle) * dist;
+      const sparkSize = 1.5 + Math.sin(elapsed * 0.006 + i * 2) * 1;
+
+      c.fillStyle = food.color;
+      c.globalAlpha = 0.5 + Math.sin(elapsed * 0.004 + i) * 0.3;
+      c.beginPath();
+      c.arc(sx, sy, sparkSize, 0, Math.PI * 2);
+      c.fill();
+    }
+    c.globalAlpha = 1;
+  }
+
+  // Emoji fruit with rotation
+  c.save();
+  c.translate(cx, cy);
+  c.rotate(rotation);
+  c.font = `${size}px serif`;
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillText(food.emoji, 0, 1);
+  c.restore();
+}
+
+function drawSnake(time) {
+  const len = snake.length;
+
+  // Draw body (from tail to head)
+  for (let i = len - 1; i >= 0; i--) {
+    const seg = snake[i];
+    const x = seg.x * CELL;
+    const y = seg.y * CELL;
+
+    if (deathAnim.active) {
+      // Death animation: segments fade and turn red sequentially
+      const deathProgress = deathAnim.frame / deathAnim.totalFrames;
+      const segDelay = i / len;
+      const segDeath = Math.max(0, Math.min(1, (deathProgress - segDelay * 0.5) * 2));
+
+      if (segDeath > 0) {
+        c.globalAlpha = 1 - segDeath * 0.7;
+        // Color shift to red
+        const r = Math.round(34 + segDeath * 200);
+        const g = Math.round(197 - segDeath * 150);
+        const b = Math.round(94 - segDeath * 50);
+        c.fillStyle = `rgb(${r},${g},${b})`;
+      } else {
+        c.fillStyle = i === 0 ? SNAKE_COLORS.head : (i % 2 === 0 ? SNAKE_COLORS.body1 : SNAKE_COLORS.body2);
+      }
+      isFinish = true;
+      deathAnim.active = false;
+    } else {
+      // Normal color with gradient effect
+      const t = i / len;
+      if (i === 0) {
+        c.fillStyle = SNAKE_COLORS.head;
+      } else {
+        const r = Math.round(34 - t * 15);
+        const g = Math.round(197 - t * 80);
+        const b = Math.round(94 - t * 40);
+        c.fillStyle = `rgb(${r},${g},${b})`;
+      }
+    }
+
+    // Rounded body segments
+    const pad = i === 0 ? 1 : 2;
+    const radius = i === 0 ? 5 : 3;
+    roundRect(c, x + pad, y + pad, CELL - pad * 2, CELL - pad * 2, radius);
+
+    // Scale pattern on body
+    if (i > 0 && !deathAnim.active) {
+      c.fillStyle = 'rgba(255,255,255,0.08)';
+      roundRect(c, x + pad + 2, y + pad + 2, CELL - pad * 2 - 4, (CELL - pad * 2) / 2 - 1, 2);
+    }
+
+    c.globalAlpha = 1;
+  }
+
+  // Draw head details
+  if (!deathAnim.active || deathAnim.frame < deathAnim.totalFrames * 0.3) {
+    drawHead(time);
+  }
+}
+
+function drawHead(time) {
+  const head = snake[0];
+  const x = head.x * CELL;
+  const y = head.y * CELL;
+
+  // Eyes
+  let ex1, ey1, ex2, ey2;
+  const eyeSize = 3;
+  const pupilSize = 1.5;
+
+  if (dir.x === 1) {        // right
+    ex1 = x + 14; ey1 = y + 6;
+    ex2 = x + 14; ey2 = y + 14;
+  } else if (dir.x === -1) { // left
+    ex1 = x + 4; ey1 = y + 6;
+    ex2 = x + 4; ey2 = y + 14;
+  } else if (dir.y === -1) { // up
+    ex1 = x + 6; ey1 = y + 4;
+    ex2 = x + 14; ey2 = y + 4;
+  } else {                   // down
+    ex1 = x + 6; ey1 = y + 14;
+    ex2 = x + 14; ey2 = y + 14;
+  }
+
+  c.fillStyle = SNAKE_COLORS.eye;
+  c.beginPath(); c.arc(ex1, ey1, eyeSize, 0, Math.PI * 2); c.fill();
+  c.beginPath(); c.arc(ex2, ey2, eyeSize, 0, Math.PI * 2); c.fill();
+
+  c.fillStyle = SNAKE_COLORS.pupil;
+  const px = dir.x * 1, py = dir.y * 1;
+  c.beginPath(); c.arc(ex1 + px, ey1 + py, pupilSize, 0, Math.PI * 2); c.fill();
+  c.beginPath(); c.arc(ex2 + px, ey2 + py, pupilSize, 0, Math.PI * 2); c.fill();
+
+  // Tongue flicker
+  if (Math.sin(time * 0.008) > 0.7) {
+    c.strokeStyle = SNAKE_COLORS.tongue;
+    c.lineWidth = 1.5;
+    c.lineCap = 'round';
+    const tx = x + CELL / 2 + dir.x * (CELL / 2 + 4);
+    const ty = y + CELL / 2 + dir.y * (CELL / 2 + 4);
+    const bx = x + CELL / 2 + dir.x * (CELL / 2 - 2);
+    const by = y + CELL / 2 + dir.y * (CELL / 2 - 2);
+
+    c.beginPath();
+    c.moveTo(bx, by);
+    c.lineTo(tx, ty);
+    // Fork
+    const forkLen = 4;
+    if (dir.x !== 0) {
+      c.moveTo(tx, ty);
+      c.lineTo(tx + dir.x * forkLen, ty - forkLen);
+      c.moveTo(tx, ty);
+      c.lineTo(tx + dir.x * forkLen, ty + forkLen);
+    } else {
+      c.moveTo(tx, ty);
+      c.lineTo(tx - forkLen, ty + dir.y * forkLen);
+      c.moveTo(tx, ty);
+      c.lineTo(tx + forkLen, ty + dir.y * forkLen);
+    }
+    c.stroke();
+  }
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawPauseOverlay() {
+  c.fillStyle = 'rgba(0,0,0,0.6)';
+  c.fillRect(0, 0, canvas.width, canvas.height);
+  c.fillStyle = '#fff';
+  c.font = 'bold 24px "Press Start 2P", monospace';
+  c.textAlign = 'center';
+  c.fillText('PAUSA', canvas.width / 2, canvas.height / 2);
+  c.font = '10px "Press Start 2P", monospace';
+  c.fillStyle = '#888';
+  c.fillText('Presiona P para continuar', canvas.width / 2, canvas.height / 2 + 30);
+  c.textAlign = 'start';
+}
+
+// ─── GAME LOGIC ──────────────────────────────────────
+function moveSnake() {
+  dir = { ...nextDir };
+  const head = snake[0];
+  const newHead = { x: head.x + dir.x, y: head.y + dir.y };
+
+  // Wall collision
+  if (newHead.x < 0 || newHead.x >= COLS || newHead.y < 0 || newHead.y >= ROWS) {
+    triggerDeath();
+    return;
+  }
+
+  // Self collision
+  if (snake.some(s => s.x === newHead.x && s.y === newHead.y)) {
+    triggerDeath();
+    return;
+  }
+
+  snake.unshift(newHead);
+
+  // Food collision
+  if (food && newHead.x === food.x && newHead.y === food.y) {
+    score += food.points;
+    document.getElementById('scoreVal').textContent = score;
+
+    // Eat animation particles
+    emitParticles(food.x, food.y, food.color, 12);
+    emitParticles(food.x, food.y, '#fff', 6);
+    addScorePopup(food.x, food.y, `+${food.points}`, food.color);
+
+    // Speed up slightly
+    moveInterval = Math.max(50, 120 - Math.floor(score / 50) * 5);
+
+    spawnFood();
+  } else {
+    snake.pop();
+  }
+}
+
+function triggerDeath() {
+  deathAnim.active = true;
+  deathAnim.frame = 0;
+  emitDeathParticles();
+
+  // CRT effect on canvas
+  canvas.classList.add('crt-flicker');
+  canvas.classList.add('death-flash');
+
+  setTimeout(() => {
+    canvas.classList.remove('crt-flicker');
+    canvas.classList.remove('death-flash');
+  }, 1000);
+
+  // Show death screen after animation
+  setTimeout(() => {
+    gameRunning = false;
+    if (score > highScore) {
+      highScore = score;
+      localStorage.setItem('snakeHigh', highScore.toString());
+      document.getElementById('highVal').textContent = highScore;
+    }
+    document.getElementById('finalScore').textContent = `Puntuación: ${score}`;
+    document.getElementById('finalHigh').textContent = `Récord: ${highScore}`;
+    document.getElementById('deathScreen').classList.remove('hidden');
+  }, 1200);
+}
+
+// ─── MAIN LOOP ───────────────────────────────────────
+function gameLoop(time) {
+  if (!gameRunning && !deathAnim.active) return;
+
+  // Update death animation
+  if (deathAnim.active) {
+    deathAnim.frame++;
+    if (deathAnim.frame >= deathAnim.totalFrames) {
+      deathAnim.active = false;
+    }
+  }
+
+  // Move snake at intervals
+  if (!paused && !deathAnim.active && time - lastMove > moveInterval) {
+    moveSnake();
+    lastMove = time;
+  }
+
+  // Update effects
+  updateParticles();
+  updateScorePopups();
+
+  // Draw everything
+  drawBackground();
+  drawFood(time);
+  drawSnake(time);
+  drawParticles();
+  drawScorePopups();
+
+  if (paused && !deathAnim.active) {
+    drawPauseOverlay();
+  }
+
+  animFrame = requestAnimationFrame(gameLoop);
+}
+
+// ─── INPUT ───────────────────────────────────────────
+const keyMap = {
+  'ArrowUp':    { x: 0, y:-1 }, 'w': { x: 0, y:-1 }, 'W': { x: 0, y:-1 },
+  'ArrowDown':  { x: 0, y: 1 }, 's': { x: 0, y: 1 }, 'S': { x: 0, y: 1 },
+  'ArrowLeft':  { x:-1, y: 0 }, 'a': { x:-1, y: 0 }, 'A': { x:-1, y: 0 },
+  'ArrowRight': { x: 1, y: 0 }, 'd': { x: 1, y: 0 }, 'D': { x: 1, y: 0 },
+};
+
+document.addEventListener('keydown', e => {
+  // Enter or R to start/restart
+  if (e.key === 'Enter' || e.key === 'r' || e.key === 'R') {
+    const startScreen = document.getElementById('startScreen');
+    const deathScreen = document.getElementById('deathScreen');
+    if (!startScreen.classList.contains('hidden') || !deathScreen.classList.contains('hidden')) {
+      startGame();
+      return;
+    }
+  }
+
+  if (e.key === 'p' || e.key === 'P') {
+    if (gameRunning) paused = !paused;
+    return;
+  }
+
+  if (!gameRunning || paused || deathAnim.active) return;
+
+  const newDir = keyMap[e.key];
+  if (newDir && !isFinish) {
+    // Prevent reversing into yourself
+    if (newDir.x !== -dir.x || newDir.y !== -dir.y) {
+      nextDir = newDir;
+    }
+    e.preventDefault();
+  }
+
+  // Prevent page scrolling with arrows
+  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) {
+    e.preventDefault();
+  }
+});
+
+// ─── START ───────────────────────────────────────────
+function startGame() {
+  document.getElementById('startScreen').classList.add('hidden');
+  document.getElementById('deathScreen').classList.add('hidden');
+
+  if (animFrame) cancelAnimationFrame(animFrame);
+
+  initGame();
+  gameRunning = true;
+  lastMove = performance.now();
+  animFrame = requestAnimationFrame(gameLoop);
+}
+</script>
+</body>
+</html>

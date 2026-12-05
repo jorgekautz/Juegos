@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🕹️ Arcade — Elige tu juego</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* ============================================
+   VARIABLES Y RESET GLOBAL
+   ============================================ */
+:root {
+    --color-bg: #070714;
+    --color-edge: #23234a;
+    --color-text: #eef2ff;
+    --color-muted: #8b93b8;
+    --color-cyan: #2de2ff;
+    --color-amber: #ffb454;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-family: 'Space Grotesk', system-ui, sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+}
+
+/* ============================================
+   FONDO AMBIENTAL (rejilla + brillos)
+   ============================================ */
+.bg-grid {
+    position: fixed; inset: 0;
+    background-image:
+        linear-gradient(rgba(45, 226, 255, 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(45, 226, 255, 0.05) 1px, transparent 1px);
+    background-size: 44px 44px;
+    animation: grid-move 16s linear infinite;
+    pointer-events: none;
+}
+
+@keyframes grid-move {
+    from { background-position: 0 0, 0 0; }
+    to   { background-position: 44px 44px, 44px 44px; }
+}
+
+.glow { position: fixed; border-radius: 50%; filter: blur(90px); pointer-events: none; }
+.glow-a { width: 480px; height: 480px; background: rgba(45, 226, 255, 0.10); top: -140px; left: -120px; animation: pulse 9s ease-in-out infinite alternate; }
+.glow-b { width: 560px; height: 560px; background: rgba(255, 90, 180, 0.08); bottom: -180px; right: -140px; animation: pulse 11s ease-in-out infinite alternate-reverse; }
+
+@keyframes pulse {
+    from { opacity: 0.55; transform: scale(1); }
+    to   { opacity: 1;    transform: scale(1.15); }
+}
+
+/* ============================================
+   CAPA CRT (scanlines + viñeta)
+   ============================================ */
+.scanlines {
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.10) 0px, rgba(0, 0, 0, 0.10) 1px, transparent 1px, transparent 3px);
+    pointer-events: none;
+    z-index: 60;
+}
+
+.vignette {
+    position: fixed; inset: 0;
+    background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.45) 100%);
+    pointer-events: none;
+    z-index: 59;
+}
+
+/* ============================================
+   CABECERA
+   ============================================ */
+.hub-header { text-align: center; padding: 48px 16px 8px; position: relative; z-index: 1; }
+
+.credits {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 9px; letter-spacing: 3px;
+    color: var(--color-amber);
+    margin-bottom: 20px;
+}
+
+.blink { animation: blink 1.1s steps(2, start) infinite; }
+@keyframes blink { 50% { opacity: 0.25; } }
+
+.hub-title {
+    font-family: 'Press Start 2P', monospace;
+    font-size: clamp(26px, 6vw, 46px);
+    letter-spacing: 6px;
+    background: linear-gradient(to right, #4ade80, #22d3ee, #a78bfa, #f472b6);
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: title-glow 3s ease-in-out infinite;
+}
+
+@keyframes title-glow {
+    0%, 100% { filter: brightness(1) drop-shadow(0 0 14px rgba(34, 211, 238, 0.35)); }
+    50%      { filter: brightness(1.35) drop-shadow(0 0 22px rgba(244, 114, 182, 0.45)); }
+}
+
+.hub-subtitle { margin-top: 16px; color: var(--color-muted); letter-spacing: 4px; text-transform: uppercase; font-size: 13px; }
+.hub-hint { margin-top: 12px; font-size: 11px; color: #565e84; letter-spacing: 2px; }
+
+kbd {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 9px;
+    color: var(--color-cyan);
+    background: rgba(45, 226, 255, 0.06);
+    border: 1px solid rgba(45, 226, 255, 0.4);
+    border-bottom-width: 3px;
+    border-radius: 5px;
+    padding: 3px 6px;
+}
+/* ============================================
+   GRADE DE JUEGOS
+   ============================================ */
+.hub-grid {
+    position: relative; z-index: 1;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+    gap: 26px;
+    padding: 36px 20px 20px;
+    max-width: 1480px;
+    margin: 0 auto;
+}
+
+/* ============================================
+   TARJETAS DE JUEGO
+   ============================================ */
+.game-card {
+    display: flex; flex-direction: column;
+    background: linear-gradient(180deg, #10102a, #0b0b1e);
+    border: 1px solid var(--color-edge);
+    border-radius: 14px;
+    overflow: hidden;
+    text-decoration: none;
+    color: inherit;
+    transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    animation: card-in 0.5s ease backwards;
+}
+
+.game-card:nth-child(1) { animation-delay: 0.05s; }
+.game-card:nth-child(2) { animation-delay: 0.15s; }
+.game-card:nth-child(3) { animation-delay: 0.25s; }
+.game-card:nth-child(4) { animation-delay: 0.35s; }
+
+@keyframes card-in {
+    from { opacity: 0; transform: translateY(16px); }
+}
+
+.game-card:hover, .game-card:focus-visible {
+    transform: translateY(-6px);
+    border-color: var(--accent);
+    box-shadow: 0 0 24px var(--glow), 0 14px 40px rgba(0, 0, 0, 0.55);
+}
+
+.game-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+.card-cover { aspect-ratio: 16 / 9; overflow: hidden; background: #05050f; border-bottom: 1px solid var(--color-edge); }
+.card-cover svg { width: 100%; height: 100%; display: block; transition: transform 0.35s ease; }
+.game-card:hover .card-cover svg { transform: scale(1.05); }
+
+.card-info { padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+
+.card-title {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 13px; letter-spacing: 1px; line-height: 1.5;
+    color: var(--accent);
+    text-shadow: 0 0 12px var(--glow);
+}
+
+.card-desc { font-size: 13.5px; color: var(--color-muted); line-height: 1.55; flex: 1; }
+
+.card-tags { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.tag {
+    font-size: 10px; letter-spacing: 2px; text-transform: uppercase;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    border-radius: 999px;
+    padding: 3px 9px;
+    opacity: 0.85;
+}
+
+.card-cta { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; }
+
+.play {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 11px; letter-spacing: 2px;
+    color: #05050f;
+    background: var(--accent);
+    padding: 10px 16px;
+    border-radius: 8px;
+    box-shadow: 0 0 18px var(--glow);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.game-card:hover .play { transform: scale(1.05); box-shadow: 0 0 28px var(--glow); }
+
+.card-key { opacity: 0.7; }
+
+/* ============================================
+   PIE DE PÁGINA
+   ============================================ */
+.hub-footer { text-align: center; padding: 26px 16px 40px; color: #4c5378; font-size: 12px; letter-spacing: 2px; position: relative; z-index: 1; }
+
+/* ============================================
+   ANIMACIONES DE LAS CARÁTULAS (SVG)
+   ============================================ */
+
+/* --- 4 en línea: ficha que cae --- */
+.c4-drop { animation: c4-fall 2.8s infinite; }
+@keyframes c4-fall {
+    0%   { transform: translateY(-180px); opacity: 0; animation-timing-function: cubic-bezier(0.6, 0, 1, 0.5); }
+    6%   { opacity: 1; }
+    46%  { transform: translateY(0); animation-timing-function: ease-out; }
+    54%  { transform: translateY(-9px); }
+    62%  { transform: translateY(0); }
+    88%  { opacity: 1; }
+    100% { transform: translateY(0); opacity: 0; }
+}
+
+/* --- Neon Breaker: pelota y power-up --- */
+.bb-ball { filter: drop-shadow(0 0 5px #0ff); }
+.bb-ball-g { animation: bb-bounce 3.2s linear infinite; }
+@keyframes bb-bounce {
+    0%   { transform: translate(0, 0); }
+    25%  { transform: translate(60px, -90px); }
+    50%  { transform: translate(-30px, -45px); }
+    75%  { transform: translate(30px, 14px); }
+    100% { transform: translate(0, 0); }
+}
+
+.bb-paddle { filter: drop-shadow(0 0 6px rgba(0, 229, 255, 0.6)); }
+
+.bb-power { opacity: 0; animation: bb-power-fall 4s ease-in 0.8s infinite; }
+@keyframes bb-power-fall {
+    0%   { transform: translateY(0); opacity: 0; }
+    10%  { opacity: 1; }
+    70%  { opacity: 1; }
+    100% { transform: translateY(52px); opacity: 0; }
+}
+
+/* --- Retro Snake: comida, fruta especial y puntos --- */
+.sn-food { animation: sn-bounce 1.6s ease-in-out infinite; }
+@keyframes sn-bounce {
+    0%, 100% { transform: translateY(0); }
+    50%      { transform: translateY(-4px); }
+}
+
+.sn-special { transform-box: fill-box; transform-origin: center; animation: sn-pulse 2s ease-in-out infinite; }
+@keyframes sn-pulse {
+    0%, 100% { transform: scale(1); }
+    50%      { transform: scale(1.25); }
+}
+
+.sn-head { filter: drop-shadow(0 0 6px rgba(74, 222, 128, 0.6)); }
+
+.sn-pop { font-family: 'Press Start 2P', monospace; animation: sn-pop-float 2.8s ease-out infinite; }
+@keyframes sn-pop-float {
+    0%        { transform: translateY(6px); opacity: 0; }
+    15%       { opacity: 1; }
+    55%       { opacity: 1; }
+    75%, 100% { transform: translateY(-14px); opacity: 0; }
+}
+
+/* --- Tetris: pieza que cae --- */
+.tt-well { filter: drop-shadow(0 0 10px rgba(45, 226, 255, 0.2)); }
+.tt-falling { animation: tt-drop 3.4s infinite; }
+@keyframes tt-drop {
+    0%   { transform: translateY(-95px); opacity: 0; animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
+    12%  { opacity: 1; }
+    62%  { transform: translateY(0); animation-timing-function: ease-out; }
+    68%  { transform: translateY(-7px); }
+    74%  { transform: translateY(0); }
+    90%  { opacity: 1; }
+    100% { transform: translateY(0); opacity: 0; }
+}
+
+/* ============================================
+   ACCESIBILIDAD: MOVIMIENTO REDUCIDO
+   ============================================ */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+</style>
+</head>
+<body>
+
+<div class="bg-grid" aria-hidden="true"></div>
+<div class="glow glow-a" aria-hidden="true"></div>
+<div class="glow glow-b" aria-hidden="true"></div>
+
+<header class="hub-header">
+    <p class="credits">CRÉDITOS <span class="blink">∞</span></p>
+    <h1 class="hub-title">🕹️ ARCADE</h1>
+    <p class="hub-subtitle">Elige tu juego</p>
+    <p class="hub-hint">Pulsa <kbd>1</kbd> – <kbd>4</kbd> para empezar</p>
+</header>
+
+<main class="hub-grid">
+
+    <!-- ---------- 4 EN LÍNEA ---------- -->
+    <a class="game-card" href="4-en-linea/index.html" style="--accent: #e74c3c; --glow: rgba(231, 76, 60, 0.35);">
+        <div class="card-cover">
+            <svg viewBox="0 0 320 180" role="img" aria-label="Tablero de 4 en línea con una ficha cayendo">
+                <defs>
+                    <radialGradient id="c4-bg" cx="50%" cy="35%" r="80%">
+                        <stop offset="0%" stop-color="#12294a"/>
+                        <stop offset="100%" stop-color="#0a1628"/>
+                    </radialGradient>
+                    <radialGradient id="c4-red" cx="35%" cy="30%" r="80%">
+                        <stop offset="0%" stop-color="#ff8a7a"/>
+                        <stop offset="100%" stop-color="#e74c3c"/>
+                    </radialGradient>
+                    <radialGradient id="c4-yel" cx="35%" cy="30%" r="80%">
+                        <stop offset="0%" stop-color="#ffe27a"/>
+                        <stop offset="100%" stop-color="#f1c40f"/>
+                    </radialGradient>
+                    <filter id="c4-glow" x="-60%" y="-60%" width="220%" height="220%">
+                        <feGaussianBlur stdDeviation="3.5" result="blur"/>
+                        <feMerge>
+                            <feMergeNode in="blur"/>
+                            <feMergeNode in="SourceGraphic"/>
+                        </feMerge>
+                    </filter>
+                </defs>
+
+                <rect width="320" height="180" fill="url(#c4-bg)"/>
+
+                <!-- Tablero -->
+                <rect x="70" y="16" width="180" height="152" rx="12" fill="#1a3a5c" stroke="#2f6696" stroke-width="2"/>
+                <g id="c4-holes"></g>
+
+                <!-- Fichas -->
+                <circle cx="94" cy="103" r="8" fill="url(#c4-red)"/>
+                <circle cx="204" cy="126" r="8" fill="url(#c4-red)"/>
+                <circle cx="116" cy="126" r="8" fill="url(#c4-yel)"/>
+                <circle cx="160" cy="126" r="8" fill="url(#c4-yel)"/>
+                <circle cx="226" cy="103" r="8" fill="url(#c4-yel)"/>
+                <circle cx="204" cy="149" r="8" fill="url(#c4-yel)"/>
+                <circle cx="226" cy="149" r="8" fill="url(#c4-yel)"/>
+
+                <!-- Fila ganadora -->
+                <g filter="url(#c4-glow)">
+                    <circle cx="116" cy="149" r="8" fill="url(#c4-red)"/>
+                    <circle cx="138" cy="149" r="8" fill="url(#c4-red)"/>
+                    <circle cx="160" cy="149" r="8" fill="url(#c4-red)"/>
+                    <circle cx="182" cy="149" r="8" fill="url(#c4-red)"/>
+                </g>
+
+                <!-- Ficha cayendo -->
+                <circle class="c4-drop" cx="94" cy="149" r="8" fill="url(#c4-yel)"/>
+            </svg>
+        </div>
+        <div class="card-info">
+            <h2 class="card-title">🔴🟡 4 EN LÍNEA</h2>
+            <p class="card-desc">Alinea 4 fichas antes que tu rival. Juega contra un amigo o desafía a la IA en tres dificultades.</p>
+            <div class="card-tags">
+                <span class="tag">Estrategia</span>
+                <span class="tag">vs IA</span>
+            </div>
+            <div class="card-cta">
+                <span class="play">▶ JUGAR</span>
+                <kbd class="card-key">1</kbd>
+            </div>
+        </div>
+    </a>
+
+    <!-- ---------- NEON BREAKER ---------- -->
+    <a class="game-card" href="brick_breaker/index.html" style="--accent: #00e5ff; --glow: rgba(0, 229, 255, 0.3);">
+        <div class="card-cover">
+            <svg viewBox="0 0 320 180" role="img" aria-label="Neon Breaker con ladrillos, pelota rebotando y paleta">
+                <defs>
+                    <linearGradient id="bb-paddle-grad" x1="0" y1="0" x2="1" y2="0">
+                        <stop offset="0" stop-color="#00e5ff"/>
+                        <stop offset="1" stop-color="#ff00ff"/>
+                    </linearGradient>
+                </defs>
+
+                <rect width="320" height="180" fill="#050510"/>
+
+                <!-- Estrellas -->
+                <g fill="#ffffff">
+                    <circle cx="28" cy="26" r="1" opacity="0.3"/>
+                    <circle cx="64" cy="120" r="1" opacity="0.22"/>
+                    <circle cx="296" cy="40" r="1" opacity="0.3"/>
+                    <circle cx="272" cy="140" r="1" opacity="0.22"/>
+                    <circle cx="46" cy="72" r="1" opacity="0.18"/>
+                    <circle cx="304" cy="96" r="1" opacity="0.2"/>
+                </g>
+
+                <!-- Ladrillos (generados por JS) -->
+                <g id="bb-bricks"></g>
+
+                <!-- Power-up cayendo -->
+                <g class="bb-power">
+                    <rect x="206" y="86" width="14" height="14" rx="3" fill="#4dff4d" opacity="0.9"/>
+                    <text x="213" y="96.5" text-anchor="middle" font-size="9" font-weight="bold" fill="#05050f" font-family="'Courier New', monospace">W</text>
+                </g>
+
+                <!-- Pelota -->
+                <g class="bb-ball-g">
+                    <circle class="bb-ball" cx="150" cy="148" r="5" fill="#ffffff"/>
+                </g>
+
+                <!-- Paleta -->
+                <rect class="bb-paddle" x="130" y="160" width="60" height="8" rx="4" fill="url(#bb-paddle-grad)"/>
+            </svg>
+        </div>
+        <div class="card-info">
+            <h2 class="card-title">🧱 NEON BREAKER</h2>
+            <p class="card-desc">Rompe todos los ladrillos con la pelota. Power-ups, niveles, partículas y sonido chiptune.</p>
+            <div class="card-tags">
+                <span class="tag">Arcade</span>
+                <span class="tag">Power-ups</span>
+            </div>
+            <div class="card-cta">
+                <span class="play">▶ JUGAR</span>
+                <kbd class="card-key">2</kbd>
+            </div>
+        </div>
+    </a>
+
+    <!-- ---------- RETRO SNAKE ---------- -->
+    <a class="game-card" href="snake/index.html" style="--accent: #4ade80; --glow: rgba(74, 222, 128, 0.3);">
+        <div class="card-cover">
+            <svg viewBox="0 0 320 180" role="img" aria-label="Serpiente verde sobre rejilla persiguiendo una manzana">
+                <defs>
+                    <pattern id="sn-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+                        <path d="M20 0H0V20" fill="none" stroke="#171736" stroke-width="1"/>
+                    </pattern>
+                </defs>
+
+                <rect width="320" height="180" fill="#0a0a16"/>
+                <rect width="320" height="180" fill="url(#sn-grid)"/>
+
+                <!-- Manzana -->
+                <g class="sn-food">
+                    <circle cx="290" cy="50" r="7" fill="#ef4444"/>
+                    <circle cx="287.5" cy="47.5" r="2" fill="#fca5a5" opacity="0.85"/>
+                    <path d="M290 43 q1.5 -5 6 -6" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round"/>
+                </g>
+
+                <!-- Fruta especial -->
+                <g class="sn-special">
+                    <circle cx="52" cy="36" r="6" fill="#c084fc"/>
+                    <circle cx="50" cy="34" r="1.6" fill="#f3e8ff" opacity="0.9"/>
+                </g>
+
+                <!-- Cuerpo -->
+                <rect x="242" y="82" width="16" height="16" rx="4" fill="#3ecf6e"/>
+                <rect x="222" y="82" width="16" height="16" rx="4" fill="#37b963"/>
+                <rect x="202" y="82" width="16" height="16" rx="4" fill="#30a358"/>
+                <rect x="202" y="102" width="16" height="16" rx="4" fill="#298d4d"/>
+                <rect x="202" y="122" width="16" height="16" rx="4" fill="#227742"/>
+                <rect x="182" y="122" width="16" height="16" rx="4" fill="#1b6137"/>
+                <rect x="162" y="122" width="16" height="16" rx="4" fill="#144c2d"/>
+
+                <!-- Cabeza -->
+                <g class="sn-head">
+                    <rect x="262" y="82" width="16" height="16" rx="5" fill="#4ade80"/>
+                    <circle cx="272" cy="86.5" r="2.4" fill="#ffffff"/>
+                    <circle cx="272" cy="93.5" r="2.4" fill="#ffffff"/>
+                    <circle cx="273" cy="86.5" r="1.1" fill="#0a0a16"/>
+                    <circle cx="273" cy="93.5" r="1.1" fill="#0a0a16"/>
+                    <path d="M278 90 h6 m0 0 l3.5 -2.5 m-3.5 2.5 l3.5 2.5" fill="none" stroke="#f43f5e" stroke-width="1.6" stroke-linecap="round"/>
+                </g>
+
+                <!-- Puntos flotantes -->
+                <text class="sn-pop" x="238" y="60" fill="#facc15" font-size="9">+50</text>
+            </svg>
+        </div>
+        <div class="card-info">
+            <h2 class="card-title">🐍 RETRO SNAKE</h2>
+            <p class="card-desc">Come, crece y no te muerdas. Frutas especiales, partículas y récord persistente.</p>
+            <div class="card-tags">
+                <span class="tag">Clásico</span>
+                <span class="tag">Récord</span>
+            </div>
+            <div class="card-cta">
+                <span class="play">▶ JUGAR</span>
+                <kbd class="card-key">3</kbd>
+            </div>
+        </div>
+    </a>
+
+    <!-- ---------- TETRIS ---------- -->
+    <a class="game-card" href="tetris/index.html" style="--accent: #2de2ff; --glow: rgba(45, 226, 255, 0.3);">
+        <div class="card-cover">
+            <svg viewBox="0 0 320 180" role="img" aria-label="Piezas de Tetris apiladas en el pozo con una pieza fantasma">
+                <defs>
+                    <pattern id="tt-grid" width="16" height="16" patternUnits="userSpaceOnUse" x="80" y="10">
+                        <path d="M16 0H0V16" fill="none" stroke="#12303f" stroke-width="1"/>
+                    </pattern>
+                    <clipPath id="tt-clip">
+                        <rect x="80" y="10" width="160" height="160"/>
+                    </clipPath>
+                </defs>
+
+                <rect width="320" height="180" fill="#071119"/>
+
+                <!-- Pozo -->
+                <rect x="80" y="10" width="160" height="160" fill="#0a1a24"/>
+                <rect x="80" y="10" width="160" height="160" fill="url(#tt-grid)"/>
+
+                <!-- Pieza fantasma (punto de aterrizaje) -->
+                <g clip-path="url(#tt-clip)">
+                    <g fill="none" stroke="#4dff88" stroke-width="1.5" stroke-dasharray="3 2" opacity="0.35">
+                        <rect x="177" y="91" width="14" height="14" rx="2"/>
+                        <rect x="193" y="91" width="14" height="14" rx="2"/>
+                        <rect x="161" y="107" width="14" height="14" rx="2"/>
+                        <rect x="177" y="107" width="14" height="14" rx="2"/>
+                    </g>
+
+                    <!-- Pieza que cae (S verde) -->
+                    <g class="tt-falling" fill="#4dff88">
+                        <rect x="177" y="91" width="14" height="14" rx="2"/>
+                        <rect x="193" y="91" width="14" height="14" rx="2"/>
+                        <rect x="161" y="107" width="14" height="14" rx="2"/>
+                        <rect x="177" y="107" width="14" height="14" rx="2"/>
+                    </g>
+                </g>
+
+                <!-- Pila -->
+                <g>
+                    <!-- I cian -->
+                    <rect x="81" y="107" width="14" height="14" rx="2" fill="#00d9ff"/>
+                    <rect x="81" y="123" width="14" height="14" rx="2" fill="#00d9ff"/>
+                    <rect x="81" y="139" width="14" height="14" rx="2" fill="#00d9ff"/>
+                    <rect x="81" y="155" width="14" height="14" rx="2" fill="#00d9ff"/>
+                    <!-- O amarillo -->
+                    <rect x="97" y="139" width="14" height="14" rx="2" fill="#ffd93d"/>
+                    <rect x="113" y="139" width="14" height="14" rx="2" fill="#ffd93d"/>
+                    <rect x="97" y="155" width="14" height="14" rx="2" fill="#ffd93d"/>
+                    <rect x="113" y="155" width="14" height="14" rx="2" fill="#ffd93d"/>
+                    <!-- L naranja -->
+                    <rect x="129" y="139" width="14" height="14" rx="2" fill="#ffb454"/>
+                    <rect x="129" y="155" width="14" height="14" rx="2" fill="#ffb454"/>
+                    <rect x="145" y="155" width="14" height="14" rx="2" fill="#ffb454"/>
+                    <rect x="161" y="155" width="14" height="14" rx="2" fill="#ffb454"/>
+                    <!-- T púrpura -->
+                    <rect x="145" y="123" width="14" height="14" rx="2" fill="#b46bff"/>
+                    <rect x="161" y="123" width="14" height="14" rx="2" fill="#b46bff"/>
+                    <rect x="177" y="123" width="14" height="14" rx="2" fill="#b46bff"/>
+                    <rect x="161" y="139" width="14" height="14" rx="2" fill="#b46bff"/>
+                    <!-- J azul -->
+                    <rect x="225" y="123" width="14" height="14" rx="2" fill="#3f7bff"/>
+                    <rect x="193" y="139" width="14" height="14" rx="2" fill="#3f7bff"/>
+                    <rect x="209" y="139" width="14" height="14" rx="2" fill="#3f7bff"/>
+                    <rect x="225" y="139" width="14" height="14" rx="2" fill="#3f7bff"/>
+                </g>
+
+                <!-- Borde del pozo -->
+                <rect class="tt-well" x="80" y="10" width="160" height="160" fill="none" stroke="#16384b" stroke-width="2"/>
+
+                <!-- Panel izquierdo: puntuación -->
+                <text x="14" y="26" fill="#6f8b99" font-size="7" font-family="'Press Start 2P', monospace" letter-spacing="1">SCORE</text>
+                <text x="14" y="40" fill="#e6f2f7" font-size="8" font-family="'Press Start 2P', monospace">012400</text>
+                <text x="14" y="64" fill="#6f8b99" font-size="7" font-family="'Press Start 2P', monospace" letter-spacing="1">LEVEL</text>
+                <text x="14" y="78" fill="#ffb454" font-size="8" font-family="'Press Start 2P', monospace">04</text>
+
+                <!-- Panel derecho: siguiente pieza -->
+                <text x="254" y="26" fill="#6f8b99" font-size="7" font-family="'Press Start 2P', monospace" letter-spacing="1">NEXT</text>
+                <rect x="252" y="34" width="56" height="40" rx="4" fill="#0d1f2a" stroke="#16384b"/>
+                <rect x="258" y="48" width="11" height="11" rx="2" fill="#00d9ff"/>
+                <rect x="270" y="48" width="11" height="11" rx="2" fill="#00d9ff"/>
+                <rect x="282" y="48" width="11" height="11" rx="2" fill="#00d9ff"/>
+                <rect x="294" y="48" width="11" height="11" rx="2" fill="#00d9ff"/>
+            </svg>
+        </div>
+        <div class="card-info">
+            <h2 class="card-title">🧩 TETRIS</h2>
+            <p class="card-desc">Encaja piezas, limpia líneas y sube de nivel. Pieza fantasma, wall-kicks y vista previa.</p>
+            <div class="card-tags">
+                <span class="tag">Puzzle</span>
+                <span class="tag">Clásico</span>
+            </div>
+            <div class="card-cta">
+                <span class="play">▶ JUGAR</span>
+                <kbd class="card-key">4</kbd>
+            </div>
+        </div>
+    </a>
+
+</main>
+
+<footer class="hub-footer">
+    <p>4 juegos · vanilla JS · sin dependencias · hechos a mano con ❤</p>
+</footer>
+
+<div class="scanlines" aria-hidden="true"></div>
+<div class="vignette" aria-hidden="true"></div>
+
+<script>
+(function () {
+    'use strict';
+
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+
+    /* ---------- CARÁTULA 4 EN LÍNEA: agujeros del tablero ---------- */
+    const holes = document.getElementById('c4-holes');
+    if (holes) {
+        for (let row = 0; row < 6; row++) {
+            for (let col = 0; col < 7; col++) {
+                const hole = document.createElementNS(SVG_NS, 'circle');
+                hole.setAttribute('cx', 94 + col * 22);
+                hole.setAttribute('cy', 34 + row * 23);
+                hole.setAttribute('r', 9);
+                hole.setAttribute('fill', '#0d2137');
+                holes.appendChild(hole);
+            }
+        }
+    }
+
+    /* ---------- CARÁTULA NEON BREAKER: ladrillos ---------- */
+    const brickGroup = document.getElementById('bb-bricks');
+    if (brickGroup) {
+        const LAYOUT = [
+            '.XXXXXX.',
+            'XXXX.XXX',
+            '.XXXXXX.',
+            'XX.XX.XX',
+        ];
+        const ROW_COLORS = ['#00e5ff', '#4dff4d', '#ffee00', '#ff9100', '#ff4d6d'];
+        const BW = 36, BH = 12, GAP = 3;
+        const offX = (320 - (8 * (BW + GAP) - GAP)) / 2;
+        LAYOUT.forEach((layoutRow, r) => {
+            for (let c = 0; c < layoutRow.length; c++) {
+                if (layoutRow[c] !== 'X') continue;
+                const brick = document.createElementNS(SVG_NS, 'rect');
+                brick.setAttribute('x', offX + c * (BW + GAP));
+                brick.setAttribute('y', 16 + r * (BH + GAP));
+                brick.setAttribute('width', BW);
+                brick.setAttribute('height', BH);
+                brick.setAttribute('rx', 2);
+                brick.setAttribute('fill', ROW_COLORS[r % ROW_COLORS.length]);
+                brick.setAttribute('opacity', '0.9');
+                brickGroup.appendChild(brick);
+            }
+        });
+    }
+
+    /* ---------- ATAJOS DE TECLADO 1-4 ---------- */
+    const GAMES = ['4-en-linea', 'brick_breaker', 'snake', 'tetris'];
+    document.addEventListener('keydown', (e) => {
+        const index = ['1', '2', '3', '4'].indexOf(e.key);
+        if (index !== -1) window.location.href = GAMES[index] + '/index.html';
+    });
+})();
+</script>
+</body>
+</html>
